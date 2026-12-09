@@ -194,6 +194,19 @@ function makeTable(colors) {
     return html
 }
 
+const partials = {
+    replace:
+        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.replaceChildren(b.content)})();</script>',
+    append:
+        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.append(b.content)})();</script>',
+    prepend:
+        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.prepend(b.content)})();</script>',
+    template: /** @param {string} target @param {string} content @returns {string} */ (
+        target,
+        content
+    ) => `<template data-for="${target}">${content}</template>`
+}
+
 /**
  * @param {ReadableStreamDefaultController<Uint8Array>} controller
  * @returns {Promise<void>}
@@ -201,19 +214,9 @@ function makeTable(colors) {
 async function startStream(controller) {
     const encoder = new TextEncoder()
 
-    const htmlStart =
-        '<html><head><title>Document</title></head><body>'
+    const htmlStart = '<html><head><title>Document</title></head><body>'
 
     const skeleton = '<div id="colors">Loading...</div>'
-
-    const replacePatchScript =
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.replaceChildren(b.content)})();</script>'
-
-    const appendPatchScript =
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.append(b.content)})();</script>'
-
-    const prependPatchScript =
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.prepend(b.content)})();</script>'
 
     const htmlEnd = '</body></html>'
 
@@ -225,20 +228,18 @@ async function startStream(controller) {
         for await (const color of records(800)) {
             if (isFirstRecord === true) {
                 const table = makeTable([color])
-                const template = `<template data-for="colors">${table}</template>`
+                const template = partials.template('colors', table)
 
                 controller.enqueue(encoder.encode(template))
-                controller.enqueue(encoder.encode(replacePatchScript))
+                controller.enqueue(encoder.encode(partials.replace))
                 isFirstRecord = false
                 continue
             }
 
-            const template = `<template data-for="color-rows">${
-                makeRow(color)
-            }</template>`
+            const template = partials.template('color-rows', makeRow(color))
 
             controller.enqueue(encoder.encode(template))
-            controller.enqueue(encoder.encode(appendPatchScript))
+            controller.enqueue(encoder.encode(partials.append))
         }
 
         controller.enqueue(encoder.encode(htmlEnd))
