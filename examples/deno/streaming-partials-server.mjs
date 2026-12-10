@@ -1,3 +1,5 @@
+import * as partials from './partials.mjs'
+
 /**
  * @param {number} ms
  * @returns {Promise<void>}
@@ -175,36 +177,19 @@ async function* records(ms) {
  * @returns {string}
  */
 function makeRow(color) {
-    return `<tr><th scope="row">${color.name}</th><td>${color.code}</td></tr>`
+    return `<tr id="${
+        color.code.slice(1)
+    }" data-color="${color.code}"><th scope="row">${color.name}</th></tr>`
 }
 
 /**
- * @param {Array<{name: string, code: string}>} colors
- * @returns {string}
+ * @param {string} id
+ * @param {number} ms
+ * @returns {Promise<string>}
  */
-function makeTable(colors) {
-    let html = '<table><tbody id="color-rows">'
-
-    for (const color of colors) {
-        html += makeRow(color)
-    }
-
-    html += '</tbody></table>'
-
-    return html
-}
-
-const partials = {
-    replace:
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.replaceChildren(b.content)})();</script>',
-    append:
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.append(b.content)})();</script>',
-    prepend:
-        '<script>(()=>{const a=document.currentScript;if((a instanceof HTMLScriptElement)===false)return;const b=a.previousElementSibling;a.remove();if((b instanceof HTMLTemplateElement)===false)throw new Error("Expected a template element.");const c=b.getAttribute("data-for");if(c===null)throw new Error("Expected a data-for attribute.");const d=document.getElementById(c);b.remove();if(d===null)throw new Error(`Target "${c}" not found.`);if((d instanceof HTMLTemplateElement)===true||(d instanceof HTMLScriptElement)===true)throw new Error(`Invalid target "${c}".`);d.prepend(b.content)})();</script>',
-    template: /** @param {string} target @param {string} content @returns {string} */ (
-        target,
-        content
-    ) => `<template data-for="${target}">${content}</template>`
+async function makeTable(id, ms) {
+    await wait(ms)
+    return `<table><caption>Colors</caption><tbody id="${id}"></tbody></table>`
 }
 
 /**
@@ -218,31 +203,82 @@ async function startStream(controller) {
 
     const skeleton = '<div id="colors">Loading...</div>'
 
+    const beforeStreamingScript = `<script>
+{
+    const controller = new AbortController()
+    function handleRowClick(event) {
+        document.body.style.backgroundColor = event.currentTarget.dataset.color
+    }
+    document.addEventListener('partials:replace', (event) => {
+        const nodes = event.detail?.nodes
+        if (Array.isArray(nodes) === false) { return }
+        for (const node of nodes) {
+            if ((node instanceof HTMLTableRowElement) === false) { continue }
+            node.addEventListener('click', handleRowClick)
+        }
+    }, { signal: controller.signal })
+    document.addEventListener('partials:append', (event) => {
+        const nodes = event.detail?.nodes
+        if (Array.isArray(nodes) === false) { return }
+        for (const node of nodes) {
+            if ((node instanceof HTMLTableRowElement) === false) { continue }
+            node.addEventListener('click', handleRowClick)
+        }
+    }, { signal: controller.signal })
+    document.addEventListener('partials:prepend', (event) => {
+        const nodes = event.detail?.nodes
+        if (Array.isArray(nodes) === false) { return }
+        for (const node of nodes) {
+            if ((node instanceof HTMLTableRowElement) === false) { continue }
+            node.addEventListener('click', handleRowClick)
+        }
+    }, { signal: controller.signal })
+    document.addEventListener('partials:complete', () => controller.abort(), {
+        once: true,
+        signal: controller.signal
+    })
+    document.currentScript.remove()
+}
+</script>`
+
+    const afterStreamingScript = `<script>
+{
+    document.dispatchEvent(new Event('partials:complete'))
+    document.currentScript.remove()
+}
+</script>`
+
     const htmlEnd = '</body></html>'
 
     try {
-        controller.enqueue(encoder.encode(htmlStart + skeleton))
+        controller.enqueue(encoder.encode(htmlStart + skeleton + beforeStreamingScript))
 
-        let isFirstRecord = true
+        controller.enqueue(
+            encoder.encode(
+                partials.replace('colors', await makeTable('color-rows', 1000))
+            )
+        )
 
-        for await (const color of records(800)) {
-            if (isFirstRecord === true) {
-                const table = makeTable([color])
-                const template = partials.template('colors', table)
+        const iterator = records(800)
+        const first = await iterator.next()
 
-                controller.enqueue(encoder.encode(template))
-                controller.enqueue(encoder.encode(partials.replace))
-                isFirstRecord = false
-                continue
-            }
-
-            const template = partials.template('color-rows', makeRow(color))
-
-            controller.enqueue(encoder.encode(template))
-            controller.enqueue(encoder.encode(partials.append))
+        if (first.done === true) {
+            controller.enqueue(encoder.encode(afterStreamingScript + htmlEnd))
+            controller.close()
+            return
         }
 
-        controller.enqueue(encoder.encode(htmlEnd))
+        controller.enqueue(
+            encoder.encode(partials.replace('color-rows', makeRow(first.value)))
+        )
+
+        for await (const color of iterator) {
+            const fragment = partials.append('color-rows', makeRow(color))
+
+            controller.enqueue(encoder.encode(fragment))
+        }
+
+        controller.enqueue(encoder.encode(afterStreamingScript + htmlEnd))
 
         controller.close()
     }
