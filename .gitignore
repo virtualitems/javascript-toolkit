@@ -1,5 +1,33 @@
-.ignore/
+# Personal
+/.credentials
+/.ignore
+/.vscode
+/.todo
+/.worktree
 
+# Knowledge
+/.wiki
+/.example
+/.examples
+/.proposal
+
+# AI
+/.agents/skills
+/.claude/skills
+/.codex/skills
+/.opencode/skills
+/.playwright-mcp
+/.playwright
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporals
+.tmp
+
+# Test
 *.html
 
 # Logs
