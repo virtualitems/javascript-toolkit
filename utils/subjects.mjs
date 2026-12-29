@@ -50,6 +50,6 @@ export class Subject {
      * @param {boolean | EventListenerOptions} options
      */
     removeEventListener(type, listener, options) {
-        this.#channel.addEventListener(type, listener, options)
+        this.#channel.removeEventListener(type, listener, options)
     }
 }
