@@ -8,7 +8,7 @@ const html = '<span id="span">0</span>'
 const range = document.createRange()
 const fragment = range.createContextualFragment(html)
 
-export class WebComponent extends HTMLElement {
+export default class WebComponent extends HTMLElement {
     constructor() {
         super()
 

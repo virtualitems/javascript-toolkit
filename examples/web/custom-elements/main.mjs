@@ -1,3 +1,3 @@
-import { WebComponent } from './component.mjs'
+import WebComponent from './component.mjs'
 
 customElements.define('web-component', WebComponent)
