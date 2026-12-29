@@ -53,14 +53,6 @@ export class WebComponent extends HTMLElement {
 }
 
 /**
- * @param {number} prev
- * @returns {number}
- */
-function increment(prev) {
-    return prev += 1
-}
-
-/**
  * @implements {EventListenerObject}
  */
 class ClickHandler {
@@ -93,4 +85,12 @@ class SubjectUpdateHandler {
     handleEvent(event) {
         this.host.span.textContent = event.detail
     }
+}
+
+/**
+ * @param {number} prev
+ * @returns {number}
+ */
+function increment(prev) {
+    return prev += 1
 }
