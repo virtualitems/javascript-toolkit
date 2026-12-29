@@ -8,49 +8,6 @@ const html = '<span id="span">0</span>'
 const range = document.createRange()
 const fragment = range.createContextualFragment(html)
 
-/**
- * @param {number} prev
- * @returns {number}
- */
-function increment(prev) {
-    return prev += 1
-}
-
-/**
- * @implements {EventListenerObject}
- */
-class ClickHandler {
-    /**
-     * @param {WebComponent} host
-     */
-    constructor(host) {
-        this.host = host
-    }
-
-    handleEvent() {
-        this.host.subject.update(increment)
-    }
-}
-
-/**
- * @implements {EventListenerObject}
- */
-class SubjectUpdateHandler {
-    /**
-     * @param {WebComponent} host
-     */
-    constructor(host) {
-        this.host = host
-    }
-
-    /**
-     * @param {CustomEvent<number>} event
-     */
-    handleEvent(event) {
-        this.host.span.textContent = event.detail
-    }
-}
-
 export class WebComponent extends HTMLElement {
     constructor() {
         super()
@@ -92,5 +49,48 @@ export class WebComponent extends HTMLElement {
 
     disconnectedCallback() {
         this.abortController.abort()
+    }
+}
+
+/**
+ * @param {number} prev
+ * @returns {number}
+ */
+function increment(prev) {
+    return prev += 1
+}
+
+/**
+ * @implements {EventListenerObject}
+ */
+class ClickHandler {
+    /**
+     * @param {WebComponent} host
+     */
+    constructor(host) {
+        this.host = host
+    }
+
+    handleEvent() {
+        this.host.subject.update(increment)
+    }
+}
+
+/**
+ * @implements {EventListenerObject}
+ */
+class SubjectUpdateHandler {
+    /**
+     * @param {WebComponent} host
+     */
+    constructor(host) {
+        this.host = host
+    }
+
+    /**
+     * @param {CustomEvent<number>} event
+     */
+    handleEvent(event) {
+        this.host.span.textContent = event.detail
     }
 }
